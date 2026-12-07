@@ -1,0 +1,31 @@
+import { Router } from "express";
+
+import authRoutes from "../modules/auth/auth.routes.js";
+import userRoutes from "../modules/users/user.routes.js";
+import leadRouter from "../modules/leads/lead.routes.js";
+import accountRouter from "../modules/accounts/account.routes.js";
+import contactRouter from "../modules/contacts/contact.routes.js";
+
+const router = Router();
+
+// Health check
+router.get("/health", (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "Relentra CRM API is running",
+  });
+});
+
+// Authentication routes
+router.use("/auth", authRoutes);
+
+// User management routes
+router.use("/users", userRoutes);
+
+router.use("/leads", leadRouter);
+
+router.use("/accounts", accountRouter);
+
+router.use("/contacts", contactRouter);
+
+export default router;
