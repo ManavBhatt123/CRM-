@@ -19,7 +19,7 @@ export const createTaskController = asyncHandler(async (req, res) => {
 });
 
 export const getAllTasksController = asyncHandler(async (req, res) => {
-  const tasks = await getAllTasks();
+  const tasks = await getAllTasks(req.user);
 
   return res.status(200).json({
     success: true,
@@ -28,7 +28,7 @@ export const getAllTasksController = asyncHandler(async (req, res) => {
 });
 
 export const getTaskByIdController = asyncHandler(async (req, res) => {
-  const task = await getTaskById(req.params.id);
+  const task = await getTaskById(req.params.id, req.user);
 
   return res.status(200).json({
     success: true,
@@ -37,7 +37,7 @@ export const getTaskByIdController = asyncHandler(async (req, res) => {
 });
 
 export const updateTaskController = asyncHandler(async (req, res) => {
-  const task = await updateTask(req.params.id, req.body);
+  const task = await updateTask(req.params.id, req.body, req.user);
 
   return res.status(200).json({
     success: true,
@@ -47,7 +47,7 @@ export const updateTaskController = asyncHandler(async (req, res) => {
 });
 
 export const deleteTaskController = asyncHandler(async (req, res) => {
-  await deleteTask(req.params.id);
+  await deleteTask(req.params.id, req.user);
 
   return res.status(200).json({
     success: true,

@@ -20,14 +20,18 @@ export const createLeadController = asyncHandler(async (req, res) => {
 
 // Get All Leads
 export const getAllLeadsController = asyncHandler(async (req, res) => {
-  const leads = await getAllLeads(req.user);
+  const result = await getAllLeads(req.user, req.query);
 
   return res.status(200).json({
     success: true,
-    data: { leads },
+    data: {
+      leads: result.leads,
+      pagination: result.pagination,
+    },
   });
 });
 
+// Get Lead By ID
 export const getLeadByIdController = asyncHandler(async (req, res) => {
   const lead = await getLeadById(req.params.id, req.user);
 
@@ -37,7 +41,7 @@ export const getLeadByIdController = asyncHandler(async (req, res) => {
   });
 });
 
-
+// Update Lead
 export const updateLeadController = asyncHandler(async (req, res) => {
   const lead = await updateLead(req.params.id, req.body, req.user);
 

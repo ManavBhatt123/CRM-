@@ -1,6 +1,10 @@
+import mongoose from "mongoose";
 import Lead from "./lead.model.js";
 import User from "../../models/user.model.js";
 import ApiError from "../../utils/ApiError.js";
+
+// Escape special regex characters in search input
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // Create a new lead
 export const createLead = async (leadData, currentUser) => {
@@ -8,7 +12,6 @@ export const createLead = async (leadData, currentUser) => {
 
   let finalAssignee = assignedTo || null;
 
-  // Employees can only create leads assigned to themselves
   if (currentUser.role === "employee") {
     if (assignedTo && String(assignedTo) !== String(currentUser._id)) {
       throw new ApiError(403, "You can only assign leads to yourself");
@@ -17,7 +20,6 @@ export const createLead = async (leadData, currentUser) => {
     finalAssignee = currentUser._id;
   }
 
-  // Validate assigned employee
   if (finalAssignee) {
     const employee = await User.findById(finalAssignee);
 
@@ -25,7 +27,6 @@ export const createLead = async (leadData, currentUser) => {
       throw new ApiError(400, "Invalid or inactive employee");
     }
 
-    // Managers can assign leads only to their own team
     if (
       currentUser.role === "manager" &&
       String(employee.manager) !== String(currentUser._id)
@@ -34,20 +35,19 @@ export const createLead = async (leadData, currentUser) => {
     }
   }
 
-  const lead = await Lead.create({
+  return await Lead.create({
     ...data,
     assignedTo: finalAssignee,
   });
-
-  return lead;
 };
 
-// Get all leads
-export const getAllLeads = async (currentUser) => {
-  let filter = {};
+// Get all leads with role-based access, search, filters and pagination
+export const getAllLeads = async (currentUser, query = {}) => {
+  const conditions = [];
 
+  // Role-based access
   if (currentUser.role === "employee") {
-    filter.assignedTo = currentUser._id;
+    conditions.push({ assignedTo: currentUser._id });
   }
 
   if (currentUser.role === "manager") {
@@ -58,25 +58,100 @@ export const getAllLeads = async (currentUser) => {
 
     const teamIds = teamMembers.map((member) => member._id);
 
-    filter.assignedTo = { $in: [...teamIds, currentUser._id] };
+    conditions.push({
+      assignedTo: { $in: [...teamIds, currentUser._id] },
+    });
   }
 
-  const leads = await Lead.find(filter)
-    .populate("assignedTo", "name email")
-    .sort({ createdAt: -1 });
+  // Search
+  if (query.search?.trim()) {
+    const searchRegex = new RegExp(escapeRegex(query.search.trim()), "i");
 
-  return leads;
+    conditions.push({
+      $or: [
+        { firstName: searchRegex },
+        { lastName: searchRegex },
+        { email: searchRegex },
+        { phone: searchRegex },
+        { company: searchRegex },
+      ],
+    });
+  }
+
+  // Status filter
+  if (query.status) {
+    conditions.push({ status: query.status });
+  }
+
+  // Source filter
+  if (query.source) {
+    conditions.push({ source: query.source });
+  }
+
+  // Assigned employee filter
+  if (query.assignedTo) {
+    if (!mongoose.Types.ObjectId.isValid(query.assignedTo)) {
+      throw new ApiError(400, "Invalid assignedTo ID");
+    }
+
+    conditions.push({
+      assignedTo: new mongoose.Types.ObjectId(query.assignedTo),
+    });
+  }
+
+  const filter = conditions.length ? { $and: conditions } : {};
+
+  // Pagination
+  const page = Math.max(1, parseInt(query.page, 10) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(query.limit, 10) || 10));
+
+  const skip = (page - 1) * limit;
+
+  // Sorting
+  const allowedSortFields = ["createdAt", "firstName", "company"];
+
+  const sortBy = allowedSortFields.includes(query.sortBy)
+    ? query.sortBy
+    : "createdAt";
+
+  const sortOrder = query.order === "asc" ? 1 : -1;
+
+  const sort = { [sortBy]: sortOrder };
+
+  const [leads, totalLeads] = await Promise.all([
+    Lead.find(filter)
+      .populate("assignedTo", "name email")
+      .sort(sort)
+      .skip(skip)
+      .limit(limit),
+
+    Lead.countDocuments(filter),
+  ]);
+
+  return {
+    leads,
+    pagination: {
+      currentPage: page,
+      limit,
+      totalLeads,
+      totalPages: Math.ceil(totalLeads / limit),
+      hasNextPage: page * limit < totalLeads,
+      hasPrevPage: page > 1,
+    },
+  };
 };
 
-
+// Get lead by ID
 export const getLeadById = async (leadId, currentUser) => {
-  const lead = await Lead.findById(leadId).populate("assignedTo", "name email");
+  const lead = await Lead.findById(leadId).populate(
+    "assignedTo",
+    "name email manager",
+  );
 
   if (!lead) {
     throw new ApiError(404, "Lead not found");
   }
 
-  // Employees can only view their own leads
   if (
     currentUser.role === "employee" &&
     String(lead.assignedTo?._id) !== String(currentUser._id)
@@ -84,7 +159,6 @@ export const getLeadById = async (leadId, currentUser) => {
     throw new ApiError(403, "You cannot access this lead");
   }
 
-  // Managers can view their own team's leads
   if (
     currentUser.role === "manager" &&
     String(lead.assignedTo?.manager) !== String(currentUser._id) &&
@@ -96,8 +170,7 @@ export const getLeadById = async (leadId, currentUser) => {
   return lead;
 };
 
-
-
+// Update lead
 export const updateLead = async (leadId, updates, currentUser) => {
   const lead = await Lead.findById(leadId);
 
@@ -105,7 +178,6 @@ export const updateLead = async (leadId, updates, currentUser) => {
     throw new ApiError(404, "Lead not found");
   }
 
-  // Check employee access
   if (
     currentUser.role === "employee" &&
     String(lead.assignedTo) !== String(currentUser._id)
@@ -113,7 +185,6 @@ export const updateLead = async (leadId, updates, currentUser) => {
     throw new ApiError(403, "You cannot update this lead");
   }
 
-  // Check manager access
   if (currentUser.role === "manager") {
     const assignedEmployee = lead.assignedTo
       ? await User.findById(lead.assignedTo)
@@ -127,7 +198,6 @@ export const updateLead = async (leadId, updates, currentUser) => {
     }
   }
 
-  // Validate new assignment
   if (updates.assignedTo !== undefined) {
     const employee = updates.assignedTo
       ? await User.findById(updates.assignedTo)
@@ -159,4 +229,3 @@ export const updateLead = async (leadId, updates, currentUser) => {
 
   return lead;
 };
-

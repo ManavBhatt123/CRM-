@@ -33,12 +33,6 @@ router.get(
 );
 
 router.get(
-  "/",
-  authorize("admin", "manager", "employee"),
-  getAllLeadsController,
-);
-
-router.get(
   "/:id",
   authorize("admin", "manager", "employee"),
   getLeadByIdController,
