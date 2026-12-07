@@ -5,6 +5,8 @@ import userRoutes from "../modules/users/user.routes.js";
 import leadRouter from "../modules/leads/lead.routes.js";
 import accountRouter from "../modules/accounts/account.routes.js";
 import contactRouter from "../modules/contacts/contact.routes.js";
+import dealRouter from "../modules/deals/deal.routes.js";
+import taskRouter from "../modules/tasks/task.routes.js";
 
 const router = Router();
 
@@ -27,5 +29,9 @@ router.use("/leads", leadRouter);
 router.use("/accounts", accountRouter);
 
 router.use("/contacts", contactRouter);
+
+router.use("/deals", dealRouter);
+
+router.use("/tasks", taskRouter);
 
 export default router;
