@@ -44,6 +44,11 @@ const userSchema = new mongoose.Schema(
   },
 );
 
+// Database indexes
+userSchema.index({ manager: 1, role: 1 });
+userSchema.index({ role: 1, isActive: 1 });
+userSchema.index({ name: 1 });
+
 const User = mongoose.model("User", userSchema);
 
 export default User;

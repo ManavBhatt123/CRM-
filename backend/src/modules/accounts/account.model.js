@@ -47,6 +47,11 @@ const accountSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+// Database indexes
+accountSchema.index({ owner: 1, createdAt: -1 });
+accountSchema.index({ industry: 1, createdAt: -1 });
+accountSchema.index({ name: 1 });
+
 const Account = mongoose.model("Account", accountSchema);
 
 export default Account;

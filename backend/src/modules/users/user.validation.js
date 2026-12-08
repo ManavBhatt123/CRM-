@@ -1,27 +1,40 @@
 import { z } from "zod";
 
-export const createUserSchema = z.object({
-  name: z.string().trim().min(2).max(50),
+const objectIdSchema = z
+  .string()
+  .regex(/^[0-9a-fA-F]{24}$/, "Invalid MongoDB ObjectId");
 
-  email: z.string().trim().email().toLowerCase(),
+const userRoles = ["admin", "manager", "employee"];
 
-  password: z.string().min(8).max(72),
+export const createUserSchema = z
+  .object({
+    name: z.string().trim().min(2).max(50),
 
-  role: z.enum(["admin", "manager", "employee"]),
+    email: z.string().trim().email().toLowerCase(),
 
-  manager: z.string().optional(),
-});
+    password: z.string().min(8).max(72),
 
-// Update user validation
-export const updateUserSchema = z.object({
-  name: z.string().trim().min(2).max(50).optional(),
+    role: z.enum(userRoles),
 
-  role: z.enum(["admin", "manager", "employee"]).optional(),
+    manager: objectIdSchema.optional(),
+  })
+  .strict();
 
-  manager: z.string().nullable().optional(),
-});
+export const updateUserSchema = z
+  .object({
+    name: z.string().trim().min(2).max(50).optional(),
 
-// Update account status validation
-export const updateUserStatusSchema = z.object({
-  isActive: z.boolean(),
-});
+    role: z.enum(userRoles).optional(),
+
+    manager: objectIdSchema.nullable().optional(),
+  })
+  .strict()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "At least one field must be provided",
+  });
+
+export const updateUserStatusSchema = z
+  .object({
+    isActive: z.boolean(),
+  })
+  .strict();

@@ -47,6 +47,11 @@ const contactSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+// Database indexes
+contactSchema.index({ account: 1, createdAt: -1 });
+contactSchema.index({ owner: 1, createdAt: -1 });
+contactSchema.index({ firstName: 1, lastName: 1 });
+
 const Contact = mongoose.model("Contact", contactSchema);
 
 export default Contact;

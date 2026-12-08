@@ -9,26 +9,43 @@ const dealStages = [
   "lost",
 ];
 
-export const createDealSchema = z.object({
-  title: z.string().trim().min(2).max(150),
-  description: z.string().trim().max(1000).optional(),
-  value: z.number().min(0),
-  currency: z.string().trim().length(3).optional(),
-  stage: z.enum(dealStages).optional(),
-  expectedCloseDate: z.string().datetime().optional().or(z.literal("")),
-  account: z.string().optional(),
-  contact: z.string().optional(),
-  owner: z.string().optional(),
-});
+const objectIdSchema = z
+  .string()
+  .regex(/^[0-9a-fA-F]{24}$/, "Invalid MongoDB ObjectId");
 
-export const updateDealSchema = z.object({
-  title: z.string().trim().min(2).max(150).optional(),
-  description: z.string().trim().max(1000).optional(),
-  value: z.number().min(0).optional(),
-  currency: z.string().trim().length(3).optional(),
-  stage: z.enum(dealStages).optional(),
-  expectedCloseDate: z.string().datetime().nullable().optional(),
-  account: z.string().nullable().optional(),
-  contact: z.string().nullable().optional(),
-  owner: z.string().nullable().optional(),
-});
+const currencySchema = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z]{3}$/, "Currency must be a 3-letter code")
+  .transform((value) => value.toUpperCase());
+
+export const createDealSchema = z
+  .object({
+    title: z.string().trim().min(2).max(150),
+    description: z.string().trim().max(1000).optional(),
+    value: z.number().finite().min(0),
+    currency: currencySchema.optional(),
+    stage: z.enum(dealStages).optional(),
+    expectedCloseDate: z.string().datetime().optional(),
+    account: objectIdSchema.optional(),
+    contact: objectIdSchema.optional(),
+    owner: objectIdSchema.optional(),
+  })
+  .strict();
+
+export const updateDealSchema = z
+  .object({
+    title: z.string().trim().min(2).max(150).optional(),
+    description: z.string().trim().max(1000).optional(),
+    value: z.number().finite().min(0).optional(),
+    currency: currencySchema.optional(),
+    stage: z.enum(dealStages).optional(),
+    expectedCloseDate: z.string().datetime().nullable().optional(),
+    account: objectIdSchema.nullable().optional(),
+    contact: objectIdSchema.nullable().optional(),
+    owner: objectIdSchema.nullable().optional(),
+  })
+  .strict()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "At least one field must be provided",
+  });

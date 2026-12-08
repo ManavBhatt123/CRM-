@@ -57,6 +57,12 @@ const leadSchema = new mongoose.Schema(
   },
 );
 
+// Database indexes
+leadSchema.index({ assignedTo: 1, createdAt: -1 });
+leadSchema.index({ status: 1, createdAt: -1 });
+leadSchema.index({ source: 1, createdAt: -1 });
+leadSchema.index({ company: 1 });
+
 const Lead = mongoose.model("Lead", leadSchema);
 
 export default Lead;

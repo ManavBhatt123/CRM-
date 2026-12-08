@@ -8,8 +8,9 @@ import {
   deleteContact,
 } from "./contact.service.js";
 
+// Create Contact
 export const createContactController = asyncHandler(async (req, res) => {
-  const contact = await createContact(req.body);
+  const contact = await createContact(req.body, req.user);
 
   return res.status(201).json({
     success: true,
@@ -18,17 +19,22 @@ export const createContactController = asyncHandler(async (req, res) => {
   });
 });
 
+// Get All Contacts
 export const getAllContactsController = asyncHandler(async (req, res) => {
-  const contacts = await getAllContacts();
+  const result = await getAllContacts(req.user, req.query);
 
   return res.status(200).json({
     success: true,
-    data: { contacts },
+    data: {
+      contacts: result.contacts,
+      pagination: result.pagination,
+    },
   });
 });
 
+// Get Contact By ID
 export const getContactByIdController = asyncHandler(async (req, res) => {
-  const contact = await getContactById(req.params.id);
+  const contact = await getContactById(req.params.id, req.user);
 
   return res.status(200).json({
     success: true,
@@ -36,8 +42,9 @@ export const getContactByIdController = asyncHandler(async (req, res) => {
   });
 });
 
+// Update Contact
 export const updateContactController = asyncHandler(async (req, res) => {
-  const contact = await updateContact(req.params.id, req.body);
+  const contact = await updateContact(req.params.id, req.body, req.user);
 
   return res.status(200).json({
     success: true,
@@ -46,8 +53,9 @@ export const updateContactController = asyncHandler(async (req, res) => {
   });
 });
 
+// Delete Contact
 export const deleteContactController = asyncHandler(async (req, res) => {
-  await deleteContact(req.params.id);
+  await deleteContact(req.params.id, req.user);
 
   return res.status(200).json({
     success: true,

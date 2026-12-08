@@ -8,8 +8,9 @@ import {
   deleteAccount,
 } from "./account.service.js";
 
+// Create Account
 export const createAccountController = asyncHandler(async (req, res) => {
-  const account = await createAccount(req.body);
+  const account = await createAccount(req.body, req.user);
 
   return res.status(201).json({
     success: true,
@@ -18,17 +19,22 @@ export const createAccountController = asyncHandler(async (req, res) => {
   });
 });
 
+// Get All Accounts
 export const getAllAccountsController = asyncHandler(async (req, res) => {
-  const accounts = await getAllAccounts();
+  const result = await getAllAccounts(req.user, req.query);
 
   return res.status(200).json({
     success: true,
-    data: { accounts },
+    data: {
+      accounts: result.accounts,
+      pagination: result.pagination,
+    },
   });
 });
 
+// Get Account By ID
 export const getAccountByIdController = asyncHandler(async (req, res) => {
-  const account = await getAccountById(req.params.id);
+  const account = await getAccountById(req.params.id, req.user);
 
   return res.status(200).json({
     success: true,
@@ -36,8 +42,9 @@ export const getAccountByIdController = asyncHandler(async (req, res) => {
   });
 });
 
+// Update Account
 export const updateAccountController = asyncHandler(async (req, res) => {
-  const account = await updateAccount(req.params.id, req.body);
+  const account = await updateAccount(req.params.id, req.body, req.user);
 
   return res.status(200).json({
     success: true,
@@ -46,8 +53,9 @@ export const updateAccountController = asyncHandler(async (req, res) => {
   });
 });
 
+// Delete Account
 export const deleteAccountController = asyncHandler(async (req, res) => {
-  await deleteAccount(req.params.id);
+  await deleteAccount(req.params.id, req.user);
 
   return res.status(200).json({
     success: true,

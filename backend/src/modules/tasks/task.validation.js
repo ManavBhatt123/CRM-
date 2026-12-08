@@ -6,48 +6,55 @@ const taskStatuses = ["pending", "in_progress", "completed", "cancelled"];
 
 const taskPriorities = ["low", "medium", "high"];
 
-export const createTaskSchema = z.object({
-  title: z.string().trim().min(2).max(150),
+const objectIdSchema = z
+  .string()
+  .regex(/^[0-9a-fA-F]{24}$/, "Invalid MongoDB ObjectId");
 
-  description: z.string().trim().max(1000).optional(),
+const relatedToSchema = z.enum(["lead", "contact", "account", "deal"]);
 
-  type: z.enum(taskTypes).optional(),
+export const createTaskSchema = z
+  .object({
+    title: z.string().trim().min(2).max(150),
 
-  status: z.enum(taskStatuses).optional(),
+    description: z.string().trim().max(1000).optional(),
 
-  priority: z.enum(taskPriorities).optional(),
+    type: z.enum(taskTypes).optional(),
 
-  dueDate: z.string().datetime(),
+    status: z.enum(taskStatuses).optional(),
 
-  assignedTo: z.string().optional(),
+    priority: z.enum(taskPriorities).optional(),
 
-  relatedTo: z
-    .enum(["lead", "contact", "account", "deal"])
-    .nullable()
-    .optional(),
+    dueDate: z.string().datetime(),
 
-  relatedId: z.string().nullable().optional(),
-});
+    assignedTo: objectIdSchema.optional(),
 
-export const updateTaskSchema = z.object({
-  title: z.string().trim().min(2).max(150).optional(),
+    relatedTo: relatedToSchema.nullable().optional(),
 
-  description: z.string().trim().max(1000).optional(),
+    relatedId: objectIdSchema.nullable().optional(),
+  })
+  .strict();
 
-  type: z.enum(taskTypes).optional(),
+export const updateTaskSchema = z
+  .object({
+    title: z.string().trim().min(2).max(150).optional(),
 
-  status: z.enum(taskStatuses).optional(),
+    description: z.string().trim().max(1000).optional(),
 
-  priority: z.enum(taskPriorities).optional(),
+    type: z.enum(taskTypes).optional(),
 
-  dueDate: z.string().datetime().optional(),
+    status: z.enum(taskStatuses).optional(),
 
-  assignedTo: z.string().nullable().optional(),
+    priority: z.enum(taskPriorities).optional(),
 
-  relatedTo: z
-    .enum(["lead", "contact", "account", "deal"])
-    .nullable()
-    .optional(),
+    dueDate: z.string().datetime().optional(),
 
-  relatedId: z.string().nullable().optional(),
-});
+    assignedTo: objectIdSchema.nullable().optional(),
+
+    relatedTo: relatedToSchema.nullable().optional(),
+
+    relatedId: objectIdSchema.nullable().optional(),
+  })
+  .strict()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "At least one field must be provided",
+  });

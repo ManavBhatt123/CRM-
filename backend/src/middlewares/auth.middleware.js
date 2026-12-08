@@ -1,9 +1,9 @@
 import jwt from "jsonwebtoken";
+import mongoose from "mongoose";
 import User from "../models/user.model.js";
 
 const protect = async (req, res, next) => {
   try {
-    // Read token from Authorization header
     const authHeader = req.headers.authorization;
 
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -13,20 +13,54 @@ const protect = async (req, res, next) => {
       });
     }
 
-    const token = authHeader.split(" ")[1];
+    const token = authHeader.slice(7).trim();
 
-    // Verify JWT
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    if (!token || token.includes(" ")) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid authentication token",
+      });
+    }
 
-    // Find user from database
+    if (!process.env.JWT_SECRET) {
+      console.error("JWT_SECRET is not configured");
+      return res.status(500).json({
+        success: false,
+        message: "Authentication service configuration error",
+      });
+    }
+
+    let decoded;
+
+    try {
+      decoded = jwt.verify(token, process.env.JWT_SECRET);
+    } catch (error) {
+      if (
+        error.name === "TokenExpiredError" ||
+        error.name === "JsonWebTokenError" ||
+        error.name === "NotBeforeError"
+      ) {
+        return res.status(401).json({
+          success: false,
+          message: "Invalid or expired authentication token",
+        });
+      }
+
+      throw error;
+    }
+
+    if (
+      typeof decoded !== "object" ||
+      !decoded.sub ||
+      !mongoose.Types.ObjectId.isValid(decoded.sub)
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid authentication token payload",
+      });
+    }
+
     const user = await User.findById(decoded.sub);
-
-    console.log("AUTH DEBUG:", {
-      id: user?._id,
-      name: user?.name,
-      email: user?.email,
-      role: user?.role,
-    });
 
     if (!user) {
       return res.status(401).json({
@@ -42,14 +76,15 @@ const protect = async (req, res, next) => {
       });
     }
 
-    // Attach authenticated user to request
     req.user = user;
 
     next();
   } catch (error) {
-    return res.status(401).json({
+    console.error("Authentication middleware error:", error.message);
+
+    return res.status(500).json({
       success: false,
-      message: "Invalid or expired authentication token",
+      message: "Internal server error during authentication",
     });
   }
 };

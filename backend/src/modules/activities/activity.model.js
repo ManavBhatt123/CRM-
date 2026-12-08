@@ -44,6 +44,11 @@ const activitySchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+// Database indexes
+activitySchema.index({ relatedTo: 1, relatedId: 1, activityDate: -1 });
+activitySchema.index({ performedBy: 1, activityDate: -1 });
+activitySchema.index({ type: 1, activityDate: -1 });
+
 const Activity = mongoose.model("Activity", activitySchema);
 
 export default Activity;

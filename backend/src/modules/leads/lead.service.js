@@ -20,6 +20,10 @@ export const createLead = async (leadData, currentUser) => {
     finalAssignee = currentUser._id;
   }
 
+  if (currentUser.role === "manager" && !finalAssignee) {
+    throw new ApiError(400, "Managers must assign leads to a team member");
+  }
+
   if (finalAssignee) {
     const employee = await User.findById(finalAssignee);
 
@@ -199,6 +203,9 @@ export const updateLead = async (leadId, updates, currentUser) => {
   }
 
   if (updates.assignedTo !== undefined) {
+    if (currentUser.role === "manager" && !updates.assignedTo) {
+      throw new ApiError(403, "Managers cannot unassign leads");
+    }
     const employee = updates.assignedTo
       ? await User.findById(updates.assignedTo)
       : null;
