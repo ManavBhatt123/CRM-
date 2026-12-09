@@ -8,11 +8,20 @@ import contactRouter from "../modules/contacts/contact.routes.js";
 import dealRouter from "../modules/deals/deal.routes.js";
 import taskRouter from "../modules/tasks/task.routes.js";
 import activityRouter from "../modules/activities/activity.routes.js";
+<<<<<<< HEAD
 
 import dashboardRoutes from "../modules/dashboard/dashboard.routes.js";
 
 
 
+=======
+<<<<<<< HEAD
+import dashboardRoutes from "../modules/dashboard/dashboard.routes.js";
+
+
+=======
+>>>>>>> cead16d7d24294225a51db782d6a846fa8c12940
+>>>>>>> f544c88c5e0793655700d29010aa0a43c1ca3906
 
 const router = Router();
 
@@ -42,8 +51,16 @@ router.use("/tasks", taskRouter);
 
 router.use("/activities", activityRouter);
 
+<<<<<<< HEAD
 
 router.use("/dashboard", dashboardRoutes);
 
 
+=======
+<<<<<<< HEAD
+router.use("/dashboard", dashboardRoutes);
+
+=======
+>>>>>>> cead16d7d24294225a51db782d6a846fa8c12940
+>>>>>>> f544c88c5e0793655700d29010aa0a43c1ca3906
 export default router;
