@@ -5,8 +5,16 @@ import Deal from "../deals/deal.model.js";
 import Task from "../tasks/task.model.js";
 import Activity from "../activities/activity.model.js";
 import User from "../../models/user.model.js";
+import ApiError from "../../utils/ApiError.js";
 
 export const getDashboardStats = async (user) => {
+  if (!["admin", "manager", "employee"].includes(user.role)) {
+    throw new ApiError(
+      403,
+      "You do not have permission to access dashboard statistics",
+    );
+  }
+
   let teamIds = [];
 
   if (user.role === "manager") {
@@ -78,16 +86,25 @@ export const getDashboardStats = async (user) => {
     Task.countDocuments(taskFilter),
     Activity.countDocuments(activityFilter),
 
-    Deal.find({ ...dealFilter, stage: "won" }).select("value"),
+    Deal.find({
+      ...dealFilter,
+      stage: "won",
+    }).select("value"),
 
     Deal.find({
       ...dealFilter,
       stage: { $nin: ["won", "lost"] },
     }).select("value"),
 
-    Task.countDocuments({ ...taskFilter, status: "pending" }),
+    Task.countDocuments({
+      ...taskFilter,
+      status: "pending",
+    }),
 
-    Task.countDocuments({ ...taskFilter, status: "completed" }),
+    Task.countDocuments({
+      ...taskFilter,
+      status: "completed",
+    }),
 
     Task.countDocuments({
       ...taskFilter,
@@ -117,10 +134,13 @@ export const getDashboardStats = async (user) => {
     ]),
   ]);
 
-  const totalRevenue = wonDeals.reduce((total, deal) => total + deal.value, 0);
+  const totalRevenue = wonDeals.reduce(
+    (total, deal) => total + (deal.value || 0),
+    0,
+  );
 
   const pipelineValue = pipelineDeals.reduce(
-    (total, deal) => total + deal.value,
+    (total, deal) => total + (deal.value || 0),
     0,
   );
 

@@ -3,11 +3,73 @@ import Lead from "./lead.model.js";
 import User from "../../models/user.model.js";
 import ApiError from "../../utils/ApiError.js";
 
-// Escape special regex characters in search input
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const validateUserRole = (currentUser) => {
+  if (!["admin", "manager", "employee"].includes(currentUser.role)) {
+    throw new ApiError(403, "You do not have permission to access leads");
+  }
+};
+
+// Get manager's team IDs
+const getManagerTeamIds = async (managerId) => {
+  const teamMembers = await User.find({
+    manager: managerId,
+    role: "employee",
+  }).select("_id");
+
+  return teamMembers.map((member) => member._id);
+};
+
+// Get leads visible to the current user
+const getLeadAccessFilter = async (currentUser) => {
+  validateUserRole(currentUser);
+
+  if (currentUser.role === "admin") {
+    return {};
+  }
+
+  if (currentUser.role === "employee") {
+    return { assignedTo: currentUser._id };
+  }
+
+  const teamIds = await getManagerTeamIds(currentUser._id);
+
+  return {
+    assignedTo: { $in: [...teamIds, currentUser._id] },
+  };
+};
+
+// Validate lead assignment
+const validateLeadAssignee = async (assigneeId, currentUser) => {
+  if (!mongoose.Types.ObjectId.isValid(assigneeId)) {
+    throw new ApiError(400, "Invalid assigned employee ID");
+  }
+
+  const employee = await User.findById(assigneeId);
+
+  if (!employee || employee.role !== "employee" || !employee.isActive) {
+    throw new ApiError(400, "Invalid or inactive employee");
+  }
+
+  if (
+    currentUser.role === "manager" &&
+    String(employee.manager) !== String(currentUser._id)
+  ) {
+    throw new ApiError(403, "You can only assign leads to your team");
+  }
+
+  if (!["admin", "manager"].includes(currentUser.role)) {
+    throw new ApiError(403, "You cannot change lead assignments");
+  }
+
+  return employee._id;
+};
 
 // Create a new lead
 export const createLead = async (leadData, currentUser) => {
+  validateUserRole(currentUser);
+
   const { assignedTo, ...data } = leadData;
 
   let finalAssignee = assignedTo || null;
@@ -25,18 +87,7 @@ export const createLead = async (leadData, currentUser) => {
   }
 
   if (finalAssignee) {
-    const employee = await User.findById(finalAssignee);
-
-    if (!employee || employee.role !== "employee" || !employee.isActive) {
-      throw new ApiError(400, "Invalid or inactive employee");
-    }
-
-    if (
-      currentUser.role === "manager" &&
-      String(employee.manager) !== String(currentUser._id)
-    ) {
-      throw new ApiError(403, "You can only assign leads to your team");
-    }
+    finalAssignee = await validateLeadAssignee(finalAssignee, currentUser);
   }
 
   return await Lead.create({
@@ -47,25 +98,8 @@ export const createLead = async (leadData, currentUser) => {
 
 // Get all leads with role-based access, search, filters and pagination
 export const getAllLeads = async (currentUser, query = {}) => {
-  const conditions = [];
-
-  // Role-based access
-  if (currentUser.role === "employee") {
-    conditions.push({ assignedTo: currentUser._id });
-  }
-
-  if (currentUser.role === "manager") {
-    const teamMembers = await User.find({
-      manager: currentUser._id,
-      role: "employee",
-    }).select("_id");
-
-    const teamIds = teamMembers.map((member) => member._id);
-
-    conditions.push({
-      assignedTo: { $in: [...teamIds, currentUser._id] },
-    });
-  }
+  const accessFilter = await getLeadAccessFilter(currentUser);
+  const conditions = [accessFilter];
 
   // Search
   if (query.search?.trim()) {
@@ -103,12 +137,11 @@ export const getAllLeads = async (currentUser, query = {}) => {
     });
   }
 
-  const filter = conditions.length ? { $and: conditions } : {};
+  const filter = { $and: conditions };
 
   // Pagination
   const page = Math.max(1, parseInt(query.page, 10) || 1);
   const limit = Math.min(100, Math.max(1, parseInt(query.limit, 10) || 10));
-
   const skip = (page - 1) * limit;
 
   // Sorting
@@ -119,7 +152,6 @@ export const getAllLeads = async (currentUser, query = {}) => {
     : "createdAt";
 
   const sortOrder = query.order === "asc" ? 1 : -1;
-
   const sort = { [sortBy]: sortOrder };
 
   const [leads, totalLeads] = await Promise.all([
@@ -147,28 +179,19 @@ export const getAllLeads = async (currentUser, query = {}) => {
 
 // Get lead by ID
 export const getLeadById = async (leadId, currentUser) => {
-  const lead = await Lead.findById(leadId).populate(
-    "assignedTo",
-    "name email manager",
-  );
+  if (!mongoose.Types.ObjectId.isValid(leadId)) {
+    throw new ApiError(400, "Invalid lead ID");
+  }
+
+  const accessFilter = await getLeadAccessFilter(currentUser);
+
+  const lead = await Lead.findOne({
+    _id: leadId,
+    ...accessFilter,
+  }).populate("assignedTo", "name email manager");
 
   if (!lead) {
     throw new ApiError(404, "Lead not found");
-  }
-
-  if (
-    currentUser.role === "employee" &&
-    String(lead.assignedTo?._id) !== String(currentUser._id)
-  ) {
-    throw new ApiError(403, "You cannot access this lead");
-  }
-
-  if (
-    currentUser.role === "manager" &&
-    String(lead.assignedTo?.manager) !== String(currentUser._id) &&
-    String(lead.assignedTo?._id) !== String(currentUser._id)
-  ) {
-    throw new ApiError(403, "You cannot access this lead");
   }
 
   return lead;
@@ -176,61 +199,41 @@ export const getLeadById = async (leadId, currentUser) => {
 
 // Update lead
 export const updateLead = async (leadId, updates, currentUser) => {
-  const lead = await Lead.findById(leadId);
+  if (!mongoose.Types.ObjectId.isValid(leadId)) {
+    throw new ApiError(400, "Invalid lead ID");
+  }
+
+  const accessFilter = await getLeadAccessFilter(currentUser);
+
+  const lead = await Lead.findOne({
+    _id: leadId,
+    ...accessFilter,
+  });
 
   if (!lead) {
     throw new ApiError(404, "Lead not found");
   }
 
-  if (
-    currentUser.role === "employee" &&
-    String(lead.assignedTo) !== String(currentUser._id)
-  ) {
-    throw new ApiError(403, "You cannot update this lead");
-  }
+  const data = { ...updates };
 
-  if (currentUser.role === "manager") {
-    const assignedEmployee = lead.assignedTo
-      ? await User.findById(lead.assignedTo)
-      : null;
-
-    if (
-      String(lead.assignedTo) !== String(currentUser._id) &&
-      String(assignedEmployee?.manager) !== String(currentUser._id)
-    ) {
-      throw new ApiError(403, "You cannot update this lead");
-    }
-  }
-
-  if (updates.assignedTo !== undefined) {
-    if (currentUser.role === "manager" && !updates.assignedTo) {
-      throw new ApiError(403, "Managers cannot unassign leads");
-    }
-    const employee = updates.assignedTo
-      ? await User.findById(updates.assignedTo)
-      : null;
-
-    if (
-      updates.assignedTo &&
-      (!employee || employee.role !== "employee" || !employee.isActive)
-    ) {
-      throw new ApiError(400, "Invalid or inactive employee");
-    }
-
-    if (
-      currentUser.role === "manager" &&
-      employee &&
-      String(employee.manager) !== String(currentUser._id)
-    ) {
-      throw new ApiError(403, "You can only assign leads to your team");
-    }
-
+  if (data.assignedTo !== undefined) {
     if (currentUser.role === "employee") {
       throw new ApiError(403, "You cannot change lead assignments");
     }
+
+    if (data.assignedTo === null) {
+      if (currentUser.role !== "admin") {
+        throw new ApiError(403, "Managers cannot unassign leads");
+      }
+    } else {
+      data.assignedTo = await validateLeadAssignee(
+        data.assignedTo,
+        currentUser,
+      );
+    }
   }
 
-  Object.assign(lead, updates);
+  Object.assign(lead, data);
 
   await lead.save();
 

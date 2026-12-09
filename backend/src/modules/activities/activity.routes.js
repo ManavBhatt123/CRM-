@@ -26,36 +26,30 @@ router.post(
   "/",
   authorize("admin", "manager", "employee"),
   validate(createActivitySchema),
+  createActivityController,
 );
 
 // Get All Activities
 router.get(
   "/",
   authorize("admin", "manager", "employee"),
-)
+  getAllActivitiesController,
+);
 
 // Get Activity By ID
 router.get(
   "/:id",
   authorize("admin", "manager", "employee"),
-)
+  getActivityByIdController,
+);
 
 // Update Activity
 router.patch(
   "/:id",
   authorize("admin", "manager"),
   validate(updateActivitySchema),
-  updateActivityController
-);
-
-// Delete Activity
-router.delete(
-  "/:id",
-  authorize("admin", "manager"),
-  deleteActivityController
-);
-
   updateActivityController,
+);
 
 // Delete Activity
 router.delete("/:id", authorize("admin", "manager"), deleteActivityController);

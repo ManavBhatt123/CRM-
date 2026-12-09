@@ -12,6 +12,13 @@ const objectIdSchema = z
 
 const relatedToSchema = z.enum(["lead", "contact", "account", "deal"]);
 
+const validateRelationship = (data) => {
+  const hasRelatedTo = data.relatedTo != null;
+  const hasRelatedId = data.relatedId != null;
+
+  return hasRelatedTo === hasRelatedId;
+};
+
 export const createTaskSchema = z
   .object({
     title: z.string().trim().min(2).max(150),
@@ -32,7 +39,11 @@ export const createTaskSchema = z
 
     relatedId: objectIdSchema.nullable().optional(),
   })
-  .strict();
+  .strict()
+  .refine(validateRelationship, {
+    message: "relatedTo and relatedId must both be provided or both be null",
+    path: ["relatedId"],
+  });
 
 export const updateTaskSchema = z
   .object({

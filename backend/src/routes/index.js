@@ -9,10 +9,8 @@ import dealRouter from "../modules/deals/deal.routes.js";
 import taskRouter from "../modules/tasks/task.routes.js";
 import activityRouter from "../modules/activities/activity.routes.js";
 
+
 import dashboardRoutes from "../modules/dashboard/dashboard.routes.js";
-
-
-
 
 const router = Router();
 
@@ -41,7 +39,6 @@ router.use("/deals", dealRouter);
 router.use("/tasks", taskRouter);
 
 router.use("/activities", activityRouter);
-
 
 router.use("/dashboard", dashboardRoutes);
 

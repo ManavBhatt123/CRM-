@@ -1,9 +1,23 @@
 import mongoose from "mongoose";
 import Account from "./account.model.js";
+import Contact from "../contacts/contact.model.js";
+import Deal from "../deals/deal.model.js";
+import Task from "../tasks/task.model.js";
+import Activity from "../activities/activity.model.js";
 import User from "../../models/user.model.js";
 import ApiError from "../../utils/ApiError.js";
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Get manager's team IDs
+const getManagerTeamIds = async (managerId) => {
+  const teamMembers = await User.find({
+    manager: managerId,
+    role: "employee",
+  }).select("_id");
+
+  return teamMembers.map((member) => member._id);
+};
 
 // Get accounts visible to the current user
 const getAccountAccessFilter = async (currentUser) => {
@@ -16,12 +30,7 @@ const getAccountAccessFilter = async (currentUser) => {
   }
 
   if (currentUser.role === "manager") {
-    const teamMembers = await User.find({
-      manager: currentUser._id,
-      role: "employee",
-    }).select("_id");
-
-    const teamIds = teamMembers.map((member) => member._id);
+    const teamIds = await getManagerTeamIds(currentUser._id);
 
     return {
       owner: { $in: [...teamIds, currentUser._id] },
@@ -44,6 +53,13 @@ const validateAccountOwner = async (ownerId, currentUser) => {
   }
 
   if (
+    currentUser.role === "employee" &&
+    String(owner._id) !== String(currentUser._id)
+  ) {
+    throw new ApiError(403, "Employees can only assign accounts to themselves");
+  }
+
+  if (
     currentUser.role === "manager" &&
     String(owner._id) !== String(currentUser._id) &&
     (owner.role !== "employee" ||
@@ -55,21 +71,21 @@ const validateAccountOwner = async (ownerId, currentUser) => {
     );
   }
 
+  if (!["admin", "manager", "employee"].includes(currentUser.role)) {
+    throw new ApiError(403, "You cannot assign account owners");
+  }
+
   return owner._id;
 };
 
 // Create Account
 export const createAccount = async (accountData, currentUser) => {
-  let ownerId = accountData.owner || currentUser._id;
+  const data = { ...accountData };
 
-  if (accountData.owner) {
-    ownerId = await validateAccountOwner(accountData.owner, currentUser);
-  }
+  const ownerId = data.owner || currentUser._id;
+  data.owner = await validateAccountOwner(ownerId, currentUser);
 
-  return await Account.create({
-    ...accountData,
-    owner: ownerId,
-  });
+  return await Account.create(data);
 };
 
 // Get All Accounts with search, filtering, sorting and pagination
@@ -169,17 +185,19 @@ export const updateAccount = async (accountId, updates, currentUser) => {
     throw new ApiError(404, "Account not found");
   }
 
-  if (updates.owner !== undefined) {
-    if (updates.owner === null) {
+  const data = { ...updates };
+
+  if (data.owner !== undefined) {
+    if (data.owner === null) {
       if (currentUser.role !== "admin") {
         throw new ApiError(403, "Only admins can unassign an account owner");
       }
     } else {
-      updates.owner = await validateAccountOwner(updates.owner, currentUser);
+      data.owner = await validateAccountOwner(data.owner, currentUser);
     }
   }
 
-  Object.assign(account, updates);
+  Object.assign(account, data);
   await account.save();
 
   return await account.populate("owner", "name email");
@@ -191,11 +209,39 @@ export const deleteAccount = async (accountId, currentUser) => {
     throw new ApiError(403, "Only admins can delete accounts");
   }
 
-  const account = await Account.findByIdAndDelete(accountId);
+  if (!mongoose.Types.ObjectId.isValid(accountId)) {
+    throw new ApiError(400, "Invalid account ID");
+  }
+
+  const account = await Account.findById(accountId);
 
   if (!account) {
     throw new ApiError(404, "Account not found");
   }
+
+  const relatedRecords = await Promise.all([
+    Contact.countDocuments({ account: accountId }),
+    Deal.countDocuments({ account: accountId }),
+    Task.countDocuments({
+      relatedTo: "account",
+      relatedId: accountId,
+    }),
+    Activity.countDocuments({
+      relatedTo: "account",
+      relatedId: accountId,
+    }),
+  ]);
+
+  const hasRelatedRecords = relatedRecords.some((count) => count > 0);
+
+  if (hasRelatedRecords) {
+    throw new ApiError(
+      409,
+      "Cannot delete this account because it has linked contacts, deals, tasks, or activities. Remove or reassign those records first.",
+    );
+  }
+
+  await Account.findByIdAndDelete(accountId);
 
   return account;
 };

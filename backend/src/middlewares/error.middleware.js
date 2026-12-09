@@ -27,6 +27,12 @@ const errorHandler = (err, req, res, next) => {
     message = "Request validation failed";
   }
 
+  // Malformed JSON
+  if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
+    statusCode = 400;
+    message = "Invalid JSON request body";
+  }
+
   // Log unexpected server errors
   if (statusCode >= 500) {
     console.error("Server Error:", err);

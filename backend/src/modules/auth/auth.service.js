@@ -20,7 +20,8 @@ const generateToken = (user) => {
 
 // Register a new user
 export const registerUser = async ({ name, email, password }) => {
-  const existingUser = await User.findOne({ email });
+ const normalizedEmail = email.toLowerCase().trim();
+ const existingUser = await User.findOne({ email: normalizedEmail });
 
   if (existingUser) {
     throw new ApiError(409, "User with this email already exists");
@@ -49,7 +50,10 @@ export const registerUser = async ({ name, email, password }) => {
 
 // Login an existing user
 export const loginUser = async ({ email, password }) => {
-  const user = await User.findOne({ email }).select("+password");
+  const normalizedEmail = email.toLowerCase().trim();
+  const user = await User.findOne({ email: normalizedEmail }).select(
+    "+password",
+  );
 
   if (!user) {
     throw new ApiError(401, "Invalid email or password");

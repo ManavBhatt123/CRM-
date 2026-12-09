@@ -6,6 +6,16 @@ import ApiError from "../../utils/ApiError.js";
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+// Get manager's team IDs
+const getManagerTeamIds = async (managerId) => {
+  const teamMembers = await User.find({
+    manager: managerId,
+    role: "employee",
+  }).select("_id");
+
+  return teamMembers.map((member) => member._id);
+};
+
 // Get contacts visible to the current user
 const getContactAccessFilter = async (currentUser) => {
   if (currentUser.role === "admin") {
@@ -17,12 +27,7 @@ const getContactAccessFilter = async (currentUser) => {
   }
 
   if (currentUser.role === "manager") {
-    const teamMembers = await User.find({
-      manager: currentUser._id,
-      role: "employee",
-    }).select("_id");
-
-    const teamIds = teamMembers.map((member) => member._id);
+    const teamIds = await getManagerTeamIds(currentUser._id);
 
     return {
       owner: { $in: [...teamIds, currentUser._id] },
@@ -45,6 +50,13 @@ const validateContactOwner = async (ownerId, currentUser) => {
   }
 
   if (
+    currentUser.role === "employee" &&
+    String(owner._id) !== String(currentUser._id)
+  ) {
+    throw new ApiError(403, "Employees can only assign contacts to themselves");
+  }
+
+  if (
     currentUser.role === "manager" &&
     String(owner._id) !== String(currentUser._id) &&
     (owner.role !== "employee" ||
@@ -56,6 +68,10 @@ const validateContactOwner = async (ownerId, currentUser) => {
     );
   }
 
+  if (!["admin", "manager", "employee"].includes(currentUser.role)) {
+    throw new ApiError(403, "You cannot assign contact owners");
+  }
+
   return owner._id;
 };
 
@@ -65,63 +81,54 @@ const validateContactAccount = async (accountId, currentUser) => {
     throw new ApiError(400, "Invalid account ID");
   }
 
-  const accountAccessFilter =
-    currentUser.role === "admin"
-      ? {}
-      : currentUser.role === "employee"
-        ? { owner: currentUser._id }
-        : currentUser.role === "manager"
-          ? await getAccountAccessFilterForManager(currentUser)
-          : null;
+  const account = await Account.findById(accountId);
 
-  if (accountAccessFilter === null) {
+  if (!account) {
+    throw new ApiError(404, "Account not found");
+  }
+
+  if (currentUser.role === "admin") {
+    return account._id;
+  }
+
+  let accountAccessFilter;
+
+  if (currentUser.role === "employee") {
+    accountAccessFilter = { owner: currentUser._id };
+  } else if (currentUser.role === "manager") {
+    const teamIds = await getManagerTeamIds(currentUser._id);
+
+    accountAccessFilter = {
+      owner: { $in: [...teamIds, currentUser._id] },
+    };
+  } else {
     throw new ApiError(403, "You do not have permission to link this account");
   }
 
-  const account = await Account.findOne({
-    $and: [{ _id: accountId }, accountAccessFilter],
+  const accessibleAccount = await Account.findOne({
+    _id: accountId,
+    ...accountAccessFilter,
   });
 
-  if (!account) {
+  if (!accessibleAccount) {
     throw new ApiError(403, "You cannot link a contact to this account");
   }
 
-  return account._id;
-};
-
-// Get manager's account access filter
-const getAccountAccessFilterForManager = async (currentUser) => {
-  const teamMembers = await User.find({
-    manager: currentUser._id,
-    role: "employee",
-  }).select("_id");
-
-  const teamIds = teamMembers.map((member) => member._id);
-
-  return {
-    owner: { $in: [...teamIds, currentUser._id] },
-  };
+  return accessibleAccount._id;
 };
 
 // Create Contact
 export const createContact = async (contactData, currentUser) => {
-  let ownerId = contactData.owner || currentUser._id;
+  const data = { ...contactData };
 
-  if (contactData.owner) {
-    ownerId = await validateContactOwner(contactData.owner, currentUser);
+  const ownerId = data.owner || currentUser._id;
+  data.owner = await validateContactOwner(ownerId, currentUser);
+
+  if (data.account) {
+    data.account = await validateContactAccount(data.account, currentUser);
   }
 
-  let accountId = contactData.account;
-
-  if (accountId) {
-    accountId = await validateContactAccount(accountId, currentUser);
-  }
-
-  return await Contact.create({
-    ...contactData,
-    owner: ownerId,
-    account: accountId,
-  });
+  return await Contact.create(data);
 };
 
 // Get All Contacts
@@ -170,6 +177,7 @@ export const getAllContacts = async (currentUser, query = {}) => {
   const skip = (page - 1) * limit;
 
   const allowedSortFields = ["createdAt", "firstName", "lastName", "jobTitle"];
+
   const sortBy = allowedSortFields.includes(query.sortBy)
     ? query.sortBy
     : "createdAt";
@@ -230,33 +238,33 @@ export const updateContact = async (contactId, updates, currentUser) => {
     throw new ApiError(404, "Contact not found");
   }
 
-  if (updates.owner !== undefined) {
-    if (updates.owner === null) {
+  const data = { ...updates };
+
+  if (data.owner !== undefined) {
+    if (data.owner === null) {
       if (currentUser.role !== "admin") {
         throw new ApiError(403, "Only admins can unassign a contact owner");
       }
     } else {
-      updates.owner = await validateContactOwner(updates.owner, currentUser);
+      data.owner = await validateContactOwner(data.owner, currentUser);
     }
   }
 
-  if (updates.account !== undefined) {
-    if (updates.account === null) {
-      updates.account = null;
+  if (data.account !== undefined) {
+    if (data.account === null) {
+      data.account = null;
     } else {
-      updates.account = await validateContactAccount(
-        updates.account,
-        currentUser,
-      );
+      data.account = await validateContactAccount(data.account, currentUser);
     }
   }
 
-  Object.assign(contact, updates);
+  Object.assign(contact, data);
   await contact.save();
 
-  return await contact
-    .populate("account", "name industry")
-    .then((document) => document.populate("owner", "name email"));
+  await contact.populate("account", "name industry");
+  await contact.populate("owner", "name email");
+
+  return contact;
 };
 
 // Delete Contact

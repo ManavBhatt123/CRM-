@@ -7,6 +7,15 @@ import ApiError from "../../utils/ApiError.js";
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+const getManagerTeamIds = async (managerId) => {
+  const teamMembers = await User.find({
+    manager: managerId,
+    role: "employee",
+  }).select("_id");
+
+  return teamMembers.map((member) => member._id);
+};
+
 // Get deals visible to the current user
 const getDealAccessFilter = async (currentUser) => {
   if (currentUser.role === "admin") {
@@ -18,12 +27,7 @@ const getDealAccessFilter = async (currentUser) => {
   }
 
   if (currentUser.role === "manager") {
-    const teamMembers = await User.find({
-      manager: currentUser._id,
-      role: "employee",
-    }).select("_id");
-
-    const teamIds = teamMembers.map((member) => member._id);
+    const teamIds = await getManagerTeamIds(currentUser._id);
 
     return {
       owner: { $in: [...teamIds, currentUser._id] },
@@ -46,6 +50,13 @@ const validateDealOwner = async (ownerId, currentUser) => {
   }
 
   if (
+    currentUser.role === "employee" &&
+    String(owner._id) !== String(currentUser._id)
+  ) {
+    throw new ApiError(403, "Employees can only assign deals to themselves");
+  }
+
+  if (
     currentUser.role === "manager" &&
     String(owner._id) !== String(currentUser._id) &&
     (owner.role !== "employee" ||
@@ -57,6 +68,10 @@ const validateDealOwner = async (ownerId, currentUser) => {
     );
   }
 
+  if (!["admin", "manager", "employee"].includes(currentUser.role)) {
+    throw new ApiError(403, "You cannot assign deal owners");
+  }
+
   return owner._id;
 };
 
@@ -66,35 +81,28 @@ const validateDealAccount = async (accountId, currentUser) => {
     throw new ApiError(400, "Invalid account ID");
   }
 
-  let accessFilter = {};
-
-  if (currentUser.role === "employee") {
-    accessFilter = { owner: currentUser._id };
-  } else if (currentUser.role === "manager") {
-    const teamMembers = await User.find({
-      manager: currentUser._id,
-      role: "employee",
-    }).select("_id");
-
-    const teamIds = teamMembers.map((member) => member._id);
-
-    accessFilter = {
-      owner: { $in: [...teamIds, currentUser._id] },
-    };
-  } else if (currentUser.role !== "admin") {
-    throw new ApiError(403, "You cannot access this account");
-  }
-
-  const account = await Account.findOne({
-    _id: accountId,
-    ...accessFilter,
-  });
+  const account = await Account.findById(accountId);
 
   if (!account) {
+    throw new ApiError(404, "Account not found");
+  }
+
+  if (currentUser.role === "admin") {
+    return account._id;
+  }
+
+  const accessFilter = await getDealAccessFilter(currentUser);
+
+  const accessibleAccount = await Account.findOne({
+    _id: accountId,
+    owner: accessFilter.owner,
+  });
+
+  if (!accessibleAccount) {
     throw new ApiError(403, "You cannot link this account to the deal");
   }
 
-  return account._id;
+  return accessibleAccount._id;
 };
 
 // Validate linked contact access
@@ -103,35 +111,28 @@ const validateDealContact = async (contactId, currentUser) => {
     throw new ApiError(400, "Invalid contact ID");
   }
 
-  let accessFilter = {};
-
-  if (currentUser.role === "employee") {
-    accessFilter = { owner: currentUser._id };
-  } else if (currentUser.role === "manager") {
-    const teamMembers = await User.find({
-      manager: currentUser._id,
-      role: "employee",
-    }).select("_id");
-
-    const teamIds = teamMembers.map((member) => member._id);
-
-    accessFilter = {
-      owner: { $in: [...teamIds, currentUser._id] },
-    };
-  } else if (currentUser.role !== "admin") {
-    throw new ApiError(403, "You cannot access this contact");
-  }
-
-  const contact = await Contact.findOne({
-    _id: contactId,
-    ...accessFilter,
-  });
+  const contact = await Contact.findById(contactId);
 
   if (!contact) {
+    throw new ApiError(404, "Contact not found");
+  }
+
+  if (currentUser.role === "admin") {
+    return contact;
+  }
+
+  const accessFilter = await getDealAccessFilter(currentUser);
+
+  const accessibleContact = await Contact.findOne({
+    _id: contactId,
+    owner: accessFilter.owner,
+  });
+
+  if (!accessibleContact) {
     throw new ApiError(403, "You cannot link this contact to the deal");
   }
 
-  return contact;
+  return accessibleContact;
 };
 
 // Validate account-contact relationship
@@ -147,11 +148,7 @@ const validateDealRelationship = async (accountId, contactId, currentUser) => {
     contact = await validateDealContact(contactId, currentUser);
   }
 
-  if (
-    account &&
-    contact?.account &&
-    String(contact.account) !== String(account)
-  ) {
+  if (account && contact && String(contact.account ?? "") !== String(account)) {
     throw new ApiError(
       400,
       "The selected contact does not belong to the selected account",
