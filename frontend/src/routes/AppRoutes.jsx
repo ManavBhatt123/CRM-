@@ -1,12 +1,6 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-
-function Dashboard() {
-  return <h1>Relentra CRM Dashboard</h1>;
-}
-
-function Login() {
-  return <h1>Relentra CRM Login</h1>;
-}
+import Login from "../pages/LoginPage.jsx";
+import Dashboard from "../pages/Dashboard.jsx";
 
 function AppRoutes() {
   return (
