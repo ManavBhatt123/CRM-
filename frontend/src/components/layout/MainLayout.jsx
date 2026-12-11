@@ -1,26 +1,21 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { Outlet } from "react-router-dom";
+import Sidebar from "./Sidebar";
+import Navbar from "./Navbar";
 
-import LoginPage from "../pages/LoginPage";
-import Dashboard from "../pages/Dashboard";
-import ProtectedRoute from "./ProtectedRoute";
-import MainLayout from "../components/layout/MainLayout";
-
-function AppRoutes() {
+function MainLayout() {
   return (
-    <BrowserRouter>
-      <Routes>
-        {/* Public route */}
-        <Route path="/" element={<LoginPage />} />
+    <div className="flex min-h-screen bg-gray-950">
+      <Sidebar />
 
-        {/* Protected application */}
-        <Route element={<ProtectedRoute />}>
-          <Route element={<MainLayout />}>
-            <Route path="/dashboard" element={<Dashboard />} />
-          </Route>
-        </Route>
-      </Routes>
-    </BrowserRouter>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Navbar />
+
+        <main className="flex-1 overflow-y-auto bg-gray-900 p-8 text-white">
+          <Outlet />
+        </main>
+      </div>
+    </div>
   );
 }
 
-export default AppRoutes;
+export default MainLayout;
