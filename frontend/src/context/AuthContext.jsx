@@ -1,11 +1,13 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useEffect, useState } from "react";
 
 import {
   loginUser as loginUserService,
   getCurrentUser,
 } from "../services/auth.service";
 
-const AuthContext = createContext(null);
+// The context must stay here because this change is limited to this file.
+// eslint-disable-next-line react-refresh/only-export-components
+export const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -24,7 +26,7 @@ export const AuthProvider = ({ children }) => {
       try {
         const currentUser = await getCurrentUser();
         setUser(currentUser);
-      } catch{
+      } catch {
         sessionStorage.removeItem("token");
         setUser(null);
       } finally {
@@ -60,15 +62,4 @@ export const AuthProvider = ({ children }) => {
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-};
-
-// Custom hook
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-
-  if (!context) {
-    throw new Error("useAuth must be used inside AuthProvider");
-  }
-
-  return context;
 };
