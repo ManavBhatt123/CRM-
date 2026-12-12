@@ -5,6 +5,7 @@ import {
   getAllLeadsController,
   getLeadByIdController,
   updateLeadController,
+  deleteLeadController,
 } from "./lead.controller.js";
 
 import validate from "../../middlewares/validate.js";
@@ -43,6 +44,13 @@ router.patch(
   authorize("admin", "manager", "employee"),
   validate(updateLeadSchema),
   updateLeadController,
+);
+
+// Delete a lead (Admin and Manager only)
+router.delete(
+  "/:id",
+  authorize("admin", "manager"),
+  deleteLeadController,
 );
 
 export default router;

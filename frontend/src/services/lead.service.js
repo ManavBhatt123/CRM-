@@ -27,3 +27,8 @@ export const updateLead = async (id, leadData) => {
 
   return response.data.data.lead;
 };
+
+export const deleteLead = async (id) => {
+  const response = await api.delete(`/leads/${id}`);
+  return response.data;
+};

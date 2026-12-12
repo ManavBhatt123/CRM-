@@ -3,6 +3,7 @@ import {
   getAllLeads,
   getLeadById,
   updateLead,
+  deleteLead,
 } from "./lead.service.js";
 
 import asyncHandler from "../../utils/asyncHandler.js";
@@ -49,5 +50,15 @@ export const updateLeadController = asyncHandler(async (req, res) => {
     success: true,
     message: "Lead updated successfully",
     data: { lead },
+  });
+});
+
+// Delete Lead
+export const deleteLeadController = asyncHandler(async (req, res) => {
+  await deleteLead(req.params.id, req.user);
+
+  return res.status(200).json({
+    success: true,
+    message: "Lead deleted successfully",
   });
 });

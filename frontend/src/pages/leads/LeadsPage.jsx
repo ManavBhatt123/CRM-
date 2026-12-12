@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { getLeads, createLead } from "../../services/lead.service";
-import { getLeadById } from "../../services/lead.service";
 import { getAllUsers, getTeamMembers } from "../../services/user.service";
 import { useAuth } from "../../hooks/useAuth";
+import {
+  getLeads,
+  createLead,
+  getLeadById,
+  updateLead,
+  deleteLead,
+} from "../../services/lead.service";
 
 const initialFormData = {
   firstName: "",
@@ -23,6 +28,8 @@ function LeadsPage() {
 }
 
 function LeadsListPage() {
+  const navigate = useNavigate();
+
   const { user } = useAuth();
 
   const [leads, setLeads] = useState([]);
@@ -461,8 +468,14 @@ function LeadsListPage() {
               leads.map((lead) => (
                 <tr key={lead._id} className="border-t border-gray-700">
                   <td className="p-4">
-                    {`${lead.firstName || ""} ${lead.lastName || ""}`.trim() ||
-                      "-"}
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/leads/${lead._id}`)}
+                      className="font-medium text-blue-400 hover:text-blue-300 hover:underline"
+                    >
+                      {`${lead.firstName || ""} ${lead.lastName || ""}`.trim() ||
+                        "-"}
+                    </button>
                   </td>
                   <td className="p-4">{lead.email || "-"}</td>
                   <td className="p-4">{lead.company || "-"}</td>
@@ -530,10 +543,34 @@ function LeadsListPage() {
 
 function LeadDetailsPage({ id }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+
   const [lead, setLead] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notFound, setNotFound] = useState(false);
+
+  const [isEditing, setIsEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [employees, setEmployees] = useState([]);
+  const [employeesLoading, setEmployeesLoading] = useState(false);
+
+  const [formData, setFormData] = useState({
+    firstName: "",
+    lastName: "",
+    email: "",
+    phone: "",
+    company: "",
+    status: "new",
+    source: "other",
+    notes: "",
+    assignedTo: "",
+  });
 
   useEffect(() => {
     let ignore = false;
@@ -541,11 +578,17 @@ function LeadDetailsPage({ id }) {
     const fetchLead = async () => {
       try {
         const result = await getLeadById(id);
-        if (!ignore) setLead(result || null);
+
+        if (!ignore) {
+          setLead(result || null);
+        }
       } catch (err) {
         if (!ignore) {
-          if (err.response?.status === 404) setNotFound(true);
-          else setError(err.response?.data?.message || "Unable to fetch lead.");
+          if (err.response?.status === 404) {
+            setNotFound(true);
+          } else {
+            setError(err.response?.data?.message || "Unable to fetch lead.");
+          }
         }
       } finally {
         if (!ignore) setLoading(false);
@@ -553,41 +596,364 @@ function LeadDetailsPage({ id }) {
     };
 
     void fetchLead();
+
     return () => {
       ignore = true;
     };
   }, [id]);
 
+  const startEditing = async () => {
+    setFormError("");
+
+    // Only admins and managers can change lead assignment.
+    if (user?.role === "admin" || user?.role === "manager") {
+      setEmployeesLoading(true);
+      try {
+        const result =
+          user.role === "admin" ? await getAllUsers() : await getTeamMembers();
+
+        setEmployees(
+          (Array.isArray(result) ? result : []).filter(
+            (employee) => employee.role === "employee" && employee.isActive,
+          ),
+        );
+      } catch (err) {
+        setFormError(
+          err.response?.data?.message || "Unable to load employees.",
+        );
+        setEmployeesLoading(false);
+        return;
+      }
+      setEmployeesLoading(false);
+    }
+
+    setFormData({
+      firstName: lead.firstName || "",
+      lastName: lead.lastName || "",
+      email: lead.email || "",
+      phone: lead.phone || "",
+      company: lead.company || "",
+      status: lead.status || "new",
+      source: lead.source || "other",
+      notes: lead.notes || "",
+      assignedTo:
+        typeof lead.assignedTo === "object"
+          ? lead.assignedTo?._id || ""
+          : lead.assignedTo || "",
+    });
+
+    setIsEditing(true);
+  };
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  const handleUpdate = async (e) => {
+    e.preventDefault();
+    setFormError("");
+    setSaving(true);
+
+    try {
+      const payload = { ...formData };
+
+      // Employees cannot change assignment; only send it for admin/manager.
+      if (user?.role === "admin" || user?.role === "manager") {
+        payload.assignedTo = payload.assignedTo || null;
+      } else {
+        delete payload.assignedTo;
+      }
+
+      const updatedLead = await updateLead(id, payload);
+
+      setLead(updatedLead);
+      setIsEditing(false);
+    } catch (err) {
+      setFormError(err.response?.data?.message || "Unable to update lead.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    setDeleteError("");
+    setDeleting(true);
+
+    try {
+      await deleteLead(id);
+      navigate("/leads", { replace: true });
+    } catch (err) {
+      setDeleteError(err.response?.data?.message || "Unable to delete lead.");
+      setDeleting(false);
+    }
+  };
+
   const formatDate = (value) => {
     if (!value) return "-";
+
     const date = new Date(value);
+
     return Number.isNaN(date.getTime()) ? "-" : date.toLocaleString();
   };
 
-  if (loading) return <p className="text-gray-400">Loading lead...</p>;
+  if (loading) {
+    return <p className="text-gray-400">Loading lead...</p>;
+  }
 
-  return (
-    <div className="mx-auto max-w-4xl">
-      <button
-        type="button"
-        onClick={() => navigate("/leads")}
-        className="mb-6 rounded-lg border border-gray-700 px-4 py-2 text-gray-300 hover:bg-gray-800"
-      >
-        Back to Leads
-      </button>
+  if (notFound) {
+    return (
+      <div>
+        <button
+          type="button"
+          onClick={() => navigate("/leads")}
+          className="mb-6 rounded-lg border border-gray-700 px-4 py-2 text-gray-300 hover:bg-gray-800"
+        >
+          Back to Leads
+        </button>
 
-      {notFound ? (
         <p className="rounded-xl border border-gray-700 bg-gray-800 p-6 text-gray-300">
           Lead not found.
         </p>
-      ) : error ? (
-        <p className="text-red-400">{error}</p>
-      ) : lead ? (
+      </div>
+    );
+  }
+
+  if (error) {
+    return <p className="text-red-400">{error}</p>;
+  }
+
+  if (!lead) {
+    return <p className="text-gray-400">Lead not found.</p>;
+  }
+
+  return (
+    <div className="mx-auto max-w-4xl">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => navigate("/leads")}
+          className="rounded-lg border border-gray-700 px-4 py-2 text-gray-300 hover:bg-gray-800"
+        >
+          Back to Leads
+        </button>
+
+        {!isEditing && (
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={startEditing}
+              className="rounded-lg bg-blue-600 px-5 py-2 text-white hover:bg-blue-700"
+            >
+              Edit Lead
+            </button>
+
+            {(user?.role === "admin" || user?.role === "manager") && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteError("");
+                  setShowDeleteConfirm(true);
+                }}
+                className="rounded-lg bg-red-600 px-5 py-2 text-white hover:bg-red-700"
+              >
+                Delete Lead
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {isEditing ? (
+        <section className="rounded-xl border border-gray-700 bg-gray-800 p-6 sm:p-8">
+          <h1 className="mb-6 text-2xl font-bold text-white">Edit Lead</h1>
+
+          {formError && (
+            <p className="mb-4 text-sm text-red-400">{formError}</p>
+          )}
+
+          <form onSubmit={handleUpdate} className="space-y-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-2 block text-sm text-gray-300">
+                  First Name *
+                </label>
+                <input
+                  name="firstName"
+                  value={formData.firstName}
+                  onChange={handleChange}
+                  minLength={2}
+                  maxLength={50}
+                  required
+                  className="w-full rounded-lg border border-gray-600 bg-gray-900 px-4 py-2 text-white"
+                />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm text-gray-300">
+                  Last Name *
+                </label>
+                <input
+                  name="lastName"
+                  value={formData.lastName}
+                  onChange={handleChange}
+                  minLength={2}
+                  maxLength={50}
+                  required
+                  className="w-full rounded-lg border border-gray-600 bg-gray-900 px-4 py-2 text-white"
+                />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm text-gray-300">
+                  Email
+                </label>
+                <input
+                  type="email"
+                  name="email"
+                  value={formData.email}
+                  onChange={handleChange}
+                  className="w-full rounded-lg border border-gray-600 bg-gray-900 px-4 py-2 text-white"
+                />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm text-gray-300">
+                  Phone
+                </label>
+                <input
+                  name="phone"
+                  value={formData.phone}
+                  onChange={handleChange}
+                  className="w-full rounded-lg border border-gray-600 bg-gray-900 px-4 py-2 text-white"
+                />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm text-gray-300">
+                  Company
+                </label>
+                <input
+                  name="company"
+                  value={formData.company}
+                  onChange={handleChange}
+                  className="w-full rounded-lg border border-gray-600 bg-gray-900 px-4 py-2 text-white"
+                />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm text-gray-300">
+                  Status
+                </label>
+                <select
+                  name="status"
+                  value={formData.status}
+                  onChange={handleChange}
+                  className="w-full rounded-lg border border-gray-600 bg-gray-900 px-4 py-2 text-white"
+                >
+                  <option value="new">New</option>
+                  <option value="contacted">Contacted</option>
+                  <option value="qualified">Qualified</option>
+                  <option value="converted">Converted</option>
+                  <option value="lost">Lost</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm text-gray-300">
+                  Source
+                </label>
+                <select
+                  name="source"
+                  value={formData.source}
+                  onChange={handleChange}
+                  className="w-full rounded-lg border border-gray-600 bg-gray-900 px-4 py-2 text-white"
+                >
+                  <option value="website">Website</option>
+                  <option value="referral">Referral</option>
+                  <option value="social_media">Social Media</option>
+                  <option value="advertisement">Advertisement</option>
+                  <option value="cold_call">Cold Call</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+
+              {(user?.role === "admin" || user?.role === "manager") && (
+                <div>
+                  <label className="mb-2 block text-sm text-gray-300">
+                    Assigned employee
+                  </label>
+                  <select
+                    name="assignedTo"
+                    value={formData.assignedTo}
+                    onChange={handleChange}
+                    disabled={employeesLoading}
+                    className="w-full rounded-lg border border-gray-600 bg-gray-900 px-4 py-2 text-white disabled:opacity-60"
+                  >
+                    <option value="">
+                      {employeesLoading ? "Loading employees..." : "Unassigned"}
+                    </option>
+                    {employees.map((employee) => (
+                      <option key={employee._id} value={employee._id}>
+                        {employee.name} ({employee.email})
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-1 text-xs text-gray-400">
+                    {user.role === "manager"
+                      ? "You can assign this lead to an active employee on your team."
+                      : "You can assign this lead to any active employee."}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm text-gray-300">Notes</label>
+              <textarea
+                name="notes"
+                value={formData.notes}
+                onChange={handleChange}
+                maxLength={1000}
+                rows={4}
+                className="w-full rounded-lg border border-gray-600 bg-gray-900 px-4 py-2 text-white"
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="submit"
+                disabled={saving}
+                className="rounded-lg bg-blue-600 px-5 py-2 text-white hover:bg-blue-700 disabled:opacity-60"
+              >
+                {saving ? "Saving..." : "Save Changes"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsEditing(false);
+                  setFormError("");
+                }}
+                disabled={saving}
+                className="rounded-lg border border-gray-600 px-5 py-2 text-gray-300 hover:bg-gray-700"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </section>
+      ) : (
         <section className="rounded-xl border border-gray-700 bg-gray-800 p-6 sm:p-8">
           <h1 className="text-2xl font-bold text-white">
             {`${lead.firstName || ""} ${lead.lastName || ""}`.trim() ||
               "Lead details"}
           </h1>
+
           <div className="mt-6 grid gap-5 sm:grid-cols-2">
             {[
               ["Email", lead.email],
@@ -606,11 +972,12 @@ function LeadDetailsPage({ id }) {
             ].map(([label, value]) => (
               <div key={label}>
                 <h2 className="text-sm font-medium text-gray-400">{label}</h2>
-                <p className="mt-1 wrap-break-word text-white">
+                <p className="mt-1 wrap-break-words text-white">
                   {value || "-"}
                 </p>
               </div>
             ))}
+
             <div className="sm:col-span-2">
               <h2 className="text-sm font-medium text-gray-400">Notes</h2>
               <p className="mt-1 whitespace-pre-wrap wrap-break-words text-white">
@@ -619,8 +986,55 @@ function LeadDetailsPage({ id }) {
             </div>
           </div>
         </section>
-      ) : (
-        <p className="text-gray-400">Lead not found.</p>
+      )}
+
+      {deleteError && (
+        <p className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">
+          {deleteError}
+        </p>
+      )}
+
+      {showDeleteConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="w-full max-w-md rounded-xl border border-gray-700 bg-gray-800 p-6 shadow-xl">
+            <h2 className="text-xl font-semibold text-white">Delete Lead?</h2>
+
+            <p className="mt-3 text-sm leading-6 text-gray-300">
+              Are you sure you want to permanently delete{" "}
+              <span className="font-semibold text-white">
+                {lead.firstName} {lead.lastName}
+              </span>
+              ? This action cannot be undone.
+            </p>
+
+            {deleteError && (
+              <p className="mt-4 text-sm text-red-400">{deleteError}</p>
+            )}
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => {
+                  setShowDeleteConfirm(false);
+                  setDeleteError("");
+                }}
+                className="rounded-lg border border-gray-600 px-4 py-2 text-gray-300 hover:bg-gray-700 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleDelete}
+                className="rounded-lg bg-red-600 px-4 py-2 text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {deleting ? "Deleting..." : "Confirm Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -239,3 +239,29 @@ export const updateLead = async (leadId, updates, currentUser) => {
 
   return lead;
 };
+
+// Delete lead
+export const deleteLead = async (leadId, currentUser) => {
+  if (!mongoose.Types.ObjectId.isValid(leadId)) {
+    throw new ApiError(400, "Invalid lead ID");
+  }
+
+  // Only admins and managers can delete leads
+  if (!["admin", "manager"].includes(currentUser.role)) {
+    throw new ApiError(403, "You do not have permission to delete leads");
+  }
+
+  // Reuse existing role-based access restrictions
+  const accessFilter = await getLeadAccessFilter(currentUser);
+
+  const lead = await Lead.findOneAndDelete({
+    _id: leadId,
+    ...accessFilter,
+  });
+
+  if (!lead) {
+    throw new ApiError(404, "Lead not found");
+  }
+
+  return lead;
+};
