@@ -5,6 +5,7 @@ import Dashboard from "../pages/Dashboard";
 import ProtectedRoute from "./ProtectedRoute";
 import MainLayout from "../components/layout/MainLayout";
 import LeadsPage from "../pages/leads/LeadsPage";
+import AccountsPage from "../pages/accounts/AccountsPage";
 
 function AppRoutes() {
   return (
@@ -21,6 +22,10 @@ function AppRoutes() {
             {/* Leads */}
             <Route path="/leads" element={<LeadsPage />} />
             <Route path="/leads/:id" element={<LeadsPage />} />
+
+            {/* Accounts */}
+            <Route path="/accounts" element={<AccountsPage />} />
+            <Route path="/accounts/:id" element={<AccountsPage />} />
           </Route>
         </Route>
       </Routes>
