@@ -6,6 +6,7 @@ import ProtectedRoute from "./ProtectedRoute";
 import MainLayout from "../components/layout/MainLayout";
 import LeadsPage from "../pages/leads/LeadsPage";
 import AccountsPage from "../pages/accounts/AccountsPage";
+import ContactsPage from "../pages/contacts/ContactsPage";
 
 function AppRoutes() {
   return (
@@ -26,6 +27,9 @@ function AppRoutes() {
             {/* Accounts */}
             <Route path="/accounts" element={<AccountsPage />} />
             <Route path="/accounts/:id" element={<AccountsPage />} />
+
+            <Route path="/contacts" element={<ContactsPage />} />
+            <Route path="/contacts/:id" element={<ContactsPage />} />
           </Route>
         </Route>
       </Routes>
