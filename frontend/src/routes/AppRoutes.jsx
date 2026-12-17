@@ -7,6 +7,7 @@ import MainLayout from "../components/layout/MainLayout";
 import LeadsPage from "../pages/leads/LeadsPage";
 import AccountsPage from "../pages/accounts/AccountsPage";
 import ContactsPage from "../pages/contacts/ContactsPage";
+import DealsPage from "../pages/deals/DealsPage";
 
 function AppRoutes() {
   return (
@@ -30,6 +31,9 @@ function AppRoutes() {
 
             <Route path="/contacts" element={<ContactsPage />} />
             <Route path="/contacts/:id" element={<ContactsPage />} />
+
+            <Route path="/deals" element={<DealsPage />} />
+            <Route path="/deals/:id" element={<DealsPage />} />
           </Route>
         </Route>
       </Routes>
