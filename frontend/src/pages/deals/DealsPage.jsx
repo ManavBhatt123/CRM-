@@ -379,8 +379,8 @@ function DealsPage() {
         currency: formData.currency.trim().toUpperCase(),
         stage: formData.stage,
         expectedCloseDate: toISODateTime(formData.expectedCloseDate),
-        account: formData.account || null,
-        contact: formData.contact || null,
+        ...(formData.account ? { account: formData.account } : {}),
+        ...(formData.contact ? { contact: formData.contact } : {}),
       };
 
       if (formData.owner) {
