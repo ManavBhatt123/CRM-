@@ -105,21 +105,8 @@ The primary objective of this project is to demonstrate the design and developme
 - Interactive tables and forms.
 - Role-specific navigation.
 
-  flowchart TD
-    A[Relentra CRM] --> B[Dashboard]
-    A --> C[Lead Management]
-    A --> D[Account Management]
-    A --> E[Contact Management]
-    A --> F[Deal Management]
-    A --> G[Task Management]
-    A --> H[Activity Management]
-    C --> D
-    D --> E
-    D --> F
-    E --> F
-    C --> H
-    E --> H
-    F --> H
+<img width="1710" height="1392" alt="image" src="https://github.com/user-attachments/assets/6a1ee701-1824-4934-a5a6-45d7500eeda4" />
+
 
 ---
 
@@ -143,6 +130,9 @@ Relentra CRM uses role-based access control (RBAC).
 Permissions are enforced on the backend rather than relying only on frontend visibility.
 
 ---
+
+<img width="1586" height="1012" alt="image" src="https://github.com/user-attachments/assets/f7087c24-bf81-4d1c-858a-fbe91ef2878e" />
+
 
 ## Technology Stack
 
@@ -184,13 +174,8 @@ Permissions are enforced on the backend rather than relying only on frontend vis
 - Backend: Render
 - Database: MongoDB Atlas
 
-flowchart TD
-    A[React + Vite Frontend] --> B[Axios API Client]
-    B --> C[Node.js + Express Backend]
-    C --> D[JWT Authentication]
-    C --> E[Role-Based Access Control]
-    C --> F[Business Logic and Validation]
-    F --> G[(MongoDB Atlas)]
+<img width="794" height="1884" alt="image" src="https://github.com/user-attachments/assets/66aa4fbe-ee34-4ad1-bb93-e9d13f285bcb" />
+
 
 ---
 
