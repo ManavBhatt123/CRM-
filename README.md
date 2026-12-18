@@ -105,6 +105,22 @@ The primary objective of this project is to demonstrate the design and developme
 - Interactive tables and forms.
 - Role-specific navigation.
 
+  flowchart TD
+    A[Relentra CRM] --> B[Dashboard]
+    A --> C[Lead Management]
+    A --> D[Account Management]
+    A --> E[Contact Management]
+    A --> F[Deal Management]
+    A --> G[Task Management]
+    A --> H[Activity Management]
+    C --> D
+    D --> E
+    D --> F
+    E --> F
+    C --> H
+    E --> H
+    F --> H
+
 ---
 
 ## User Roles & Permissions
@@ -167,6 +183,14 @@ Permissions are enforced on the backend rather than relying only on frontend vis
 - Frontend: Vercel
 - Backend: Render
 - Database: MongoDB Atlas
+
+flowchart TD
+    A[React + Vite Frontend] --> B[Axios API Client]
+    B --> C[Node.js + Express Backend]
+    C --> D[JWT Authentication]
+    C --> E[Role-Based Access Control]
+    C --> F[Business Logic and Validation]
+    F --> G[(MongoDB Atlas)]
 
 ---
 
