@@ -23,7 +23,6 @@ const navigation = [
 function Sidebar() {
   return (
     <aside className="flex min-h-screen w-64 flex-col border-r border-gray-800 bg-gray-950 text-white">
-      {/* Brand */}
       <div className="border-b border-gray-800 px-6 py-6">
         <h1 className="text-2xl font-bold tracking-tight">
           Relentra<span className="text-blue-500">.</span>
@@ -31,7 +30,6 @@ function Sidebar() {
         <p className="mt-1 text-xs text-gray-500">CRM Workspace</p>
       </div>
 
-      {/* Navigation */}
       <nav className="flex-1 space-y-2 px-4 py-6">
         <p className="mb-4 px-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
           Workspace
@@ -48,7 +46,7 @@ function Sidebar() {
                 `flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition ${
                   isActive
                     ? "bg-blue-600 text-white"
-                    : "text-gray-400 hover:bg-gray-800 hover:text-white"
+                    : "sidebar-nav-link text-gray-400 hover:bg-gray-800 hover:text-white"
                 }`
               }
             >
@@ -59,9 +57,8 @@ function Sidebar() {
         })}
       </nav>
 
-      {/* Settings */}
       <div className="border-t border-gray-800 p-4">
-        <button className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm text-gray-400 transition hover:bg-gray-800 hover:text-white">
+        <button className="sidebar-settings flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm text-gray-400 transition hover:bg-gray-800 hover:text-white">
           <Settings size={19} />
           Settings
         </button>

@@ -40,8 +40,5 @@ router.use("/activities", activityRouter);
 
 router.use("/dashboard", dashboardRoutes);
 
-router.use("/dashboard", dashboardRoutes);
-
-router.use("/dashboard", dashboardRoutes);
 
 export default router;

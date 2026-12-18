@@ -9,10 +9,8 @@ import errorHandler from "./middlewares/error.middleware.js";
 
 const app = express();
 
-// Security headers
 app.use(helmet());
 
-// CORS configuration
 const allowedOrigins = process.env.CORS_ORIGIN
   ? process.env.CORS_ORIGIN.split(",").map((origin) => origin.trim())
   : [];
@@ -30,10 +28,20 @@ app.use(
   }),
 );
 
-// Request rate limiting
+app.use(express.json({ limit: "16kb" }));
+app.use(express.urlencoded({ extended: true, limit: "16kb" }));
+app.use(cookieParser());
+
+app.get("/api/v1/health", (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "Relentra CRM API is running",
+  });
+});
+
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 200,
+  limit: 500,
   standardHeaders: "draft-7",
   legacyHeaders: false,
   message: {
@@ -42,27 +50,10 @@ const apiLimiter = rateLimit({
   },
 });
 
-app.use("/api", apiLimiter);
+app.use("/api/v1", apiLimiter);
 
-// Parse request bodies
-app.use(express.json({ limit: "16kb" }));
-app.use(express.urlencoded({ extended: true, limit: "16kb" }));
-
-// Parse cookies
-app.use(cookieParser());
-
-// Health check
-app.get("/api/v1/health", (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "Relentra CRM API is running",
-  });
-});
-
-// API routes
 app.use("/api/v1", apiRouter);
 
-// Handle unknown routes
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -70,7 +61,6 @@ app.use((req, res) => {
   });
 });
 
-// Centralized error handler
 app.use(errorHandler);
 
 export default app;

@@ -517,7 +517,8 @@ function DealsPage() {
               </div>
 
               <span
-                className={`rounded-full px-3 py-1.5 text-xs font-medium ${getStageClass(
+                data-stage={selectedDeal.stage}
+                className={`deal-stage-badge rounded-full px-3 py-1.5 text-xs font-medium ${getStageClass(
                   selectedDeal.stage,
                 )}`}
               >
@@ -697,7 +698,8 @@ function DealsPage() {
 
                       <td className="px-5 py-4">
                         <span
-                          className={`rounded-full px-2.5 py-1 text-xs font-medium ${getStageClass(
+                          data-stage={deal.stage}
+                          className={`deal-stage-badge rounded-full px-2.5 py-1 text-xs font-medium ${getStageClass(
                             deal.stage,
                           )}`}
                         >
