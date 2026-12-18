@@ -8,6 +8,8 @@ import LeadsPage from "../pages/leads/LeadsPage";
 import AccountsPage from "../pages/accounts/AccountsPage";
 import ContactsPage from "../pages/contacts/ContactsPage";
 import DealsPage from "../pages/deals/DealsPage";
+import TasksPage from "../pages/tasks/TasksPage";
+import ActivitiesPage from "../pages/activities/ActivitiesPage";
 
 function AppRoutes() {
   return (
@@ -34,6 +36,12 @@ function AppRoutes() {
 
             <Route path="/deals" element={<DealsPage />} />
             <Route path="/deals/:id" element={<DealsPage />} />
+
+            <Route path="/tasks" element={<TasksPage />} />
+            <Route path="/tasks/:id" element={<TasksPage />} />
+
+            <Route path="/activities" element={<ActivitiesPage />} />
+            <Route path="/activities/:id" element={<ActivitiesPage />} />
           </Route>
         </Route>
       </Routes>
