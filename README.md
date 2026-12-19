@@ -232,7 +232,6 @@ Relentra-CRM/
 └── README.md
 ```
 
-*The tree illustrates the main project organization. Adjust individual paths if your final repository differs.*
 
 ---
 
